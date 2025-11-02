@@ -1,0 +1,10 @@
+# Environment
+.env
+
+# Logs
+*.log
+
+# Backups
+backups/
+*.sql
+*.sql.gz

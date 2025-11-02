@@ -1,0 +1,87 @@
+{
+	# Globale Optionen
+	email {$CADDY_EMAIL}
+
+	# Optional: ACME CA für Staging-Tests
+	# acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
+}
+
+{$N8N_HOST} {
+	# Automatisches HTTPS via Let's Encrypt
+
+	# Logging
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+		format json
+	}
+
+	# Compression
+	encode gzip zstd
+
+	# Webhook-spezifische Routen zum Webhook-Prozessor
+	@webhooks {
+		path /webhook/* /webhook-test/* /form/* /form-test/*
+	}
+
+	handle @webhooks {
+		reverse_proxy n8n-webhook:5678 {
+			# WebSocket Support
+			flush_interval -1
+
+			# Health Check
+			health_uri /healthz
+			health_interval 10s
+			health_timeout 5s
+
+			# Headers
+			header_up Host {host}
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
+	# Alle anderen Routen (UI, API) zum Main-Prozessor
+	handle {
+		reverse_proxy n8n-main:5678 {
+			# WebSocket Support
+			flush_interval -1
+
+			# Health Check
+			health_uri /healthz
+			health_interval 10s
+			health_timeout 5s
+
+			# Headers
+			header_up Host {host}
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
+	# Security Headers
+	header {
+		# HSTS
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+
+		# XSS Protection
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+
+		# Referrer Policy
+		Referrer-Policy "strict-origin-when-cross-origin"
+
+		# Remove Server Header
+		-Server
+	}
+
+	# Optional: Prometheus Metrics Endpoint (nur intern verfügbar machen)
+	# @metrics path /metrics
+	# handle @metrics {
+	#     reverse_proxy n8n-main:5678
+	# }
+}

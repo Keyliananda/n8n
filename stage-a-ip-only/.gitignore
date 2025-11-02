@@ -1,0 +1,14 @@
+# Environment
+.env
+
+# Local files created by workflows
+local_files/*
+!local_files/.gitkeep
+
+# Logs
+*.log
+
+# Backups
+backups/
+*.sql
+*.sql.gz
